@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { StepHeader } from "@/components/StepHeader";
 
 interface Sentence {
   id: number;
@@ -76,7 +76,8 @@ export default function TranslatePage() {
 
       const history: SubmittedItem[] = (userTranslations || []).map((t) => ({
         sentence_id: t.sentence_id,
-        sentence_text: sentenceMap.get(t.sentence_id) || `Sentence #${t.sentence_id}`,
+        sentence_text:
+          sentenceMap.get(t.sentence_id) || `Sentence #${t.sentence_id}`,
         translated_text: t.translated_text,
       }));
 
@@ -135,7 +136,15 @@ export default function TranslatePage() {
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 1800);
     },
-    [profileId, currentSentence, translation, submitting, supabase, index, sentences.length]
+    [
+      profileId,
+      currentSentence,
+      translation,
+      submitting,
+      supabase,
+      index,
+      sentences.length,
+    ]
   );
 
   function handleSkip() {
@@ -144,17 +153,48 @@ export default function TranslatePage() {
     setIndex((prev) => (prev + 1) % sentences.length);
   }
 
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    sessionStorage.removeItem("kr_consent");
+    router.replace("/");
+  }
+
   const completedCount = submitted.length;
   const progressPct =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   return (
     <div className="min-h-screen flex flex-col">
-      <StepHeader
-        currentStep={4}
-        contributorId={contributorId}
-        showSignOut
-      />
+      <header className="border-b border-[#E6E6E4] bg-white">
+        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Link
+              href="/"
+              className="font-mono text-xs uppercase tracking-widest font-medium text-[#111111]"
+            >
+              Kocha Rabha Corpus
+            </Link>
+            <span className="text-[#D4D4D0] font-mono text-xs">/</span>
+            <span className="font-mono text-xs text-[#666666]">
+              Translation Workspace
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {contributorId && (
+              <span className="font-mono text-xs px-2.5 py-1 border border-[#E6E6E4] text-[#444444]">
+                {contributorId}
+              </span>
+            )}
+            <button
+              onClick={handleSignOut}
+              className="font-mono text-xs text-[#666666] hover:text-[#111111] underline underline-offset-4 cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
 
       <div className="w-full h-[2px] bg-[#EFEFED]">
         <div

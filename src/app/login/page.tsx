@@ -19,9 +19,25 @@ export default function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) router.replace("/");
-    });
+    const params = new URLSearchParams(window.location.search);
+    const urlError = params.get("error");
+    if (urlError) setError(urlError);
+
+    async function checkSession() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      router.replace(profile ? "/translate" : "/consent");
+    }
+    checkSession();
   }, [router, supabase]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -31,9 +47,13 @@ export default function LoginPage() {
     setLoading(true);
 
     if (mode === "signup") {
+      const redirectUrl = `${window.location.origin}/auth/callback`;
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
+        options: {
+          emailRedirectTo: redirectUrl,
+        },
       });
 
       if (signUpError) {
@@ -44,7 +64,7 @@ export default function LoginPage() {
 
       if (!data.session) {
         setNotice(
-          "Account created. Check your email to confirm your address, then sign in."
+          "Account created. Open the confirmation link sent to your email to continue to the consent form."
         );
         setMode("signin");
         setLoading(false);
@@ -53,10 +73,11 @@ export default function LoginPage() {
 
       router.replace("/consent");
     } else {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { data, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
       if (signInError) {
         setError(signInError.message);
@@ -64,7 +85,15 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/");
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("id", data.user.id)
+          .maybeSingle();
+
+        router.replace(profile ? "/translate" : "/consent");
+      }
     }
   }
 
@@ -75,14 +104,14 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-md">
           <p className="font-mono text-xs tracking-widest uppercase text-[#666666] mb-3">
-            Authorized Access Only
+            Contributor Onboarding
           </p>
           <h1 className="font-serif text-3xl font-normal tracking-tight mb-2">
-            Kocha Rabha Linguistics Survey
+            Sign in to Contribute
           </h1>
           <p className="text-sm text-[#555555] mb-8">
-            Sign in or create an account to participate. Unauthenticated
-            submissions are not permitted.
+            Create an account or sign in to complete consent and submit
+            translations.
           </p>
 
           <div className="grid grid-cols-2 border border-[#111111] mb-8">
