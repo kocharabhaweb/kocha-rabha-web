@@ -24,6 +24,15 @@ export const RELATED_LANGUAGES = [
   "Harigaya Kocho",
   "Rajbongshi (Lower Assam dialects of Kamtapuri except Modern Goalpara)",
   "Kamtapuri (North Bengal dialects)",
+  "Assamese",
+  "Bengali",
+  "Goalparia (North Bengal dialect of Kamatapuri)",
+  "Bodo",
+  "Nepali",
+  "Hajong",
+  "Garo",
+  "Atong",
+  "Kamrupi Assamese",
 ];
 
 export interface ConsentPayload {

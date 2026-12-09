@@ -28,16 +28,19 @@ export function StepHeader({
 
   return (
     <header className="border-b border-[#E6E6E4] bg-white">
-      <div className="max-w-3xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4 overflow-x-auto">
+      <div className="max-w-4xl mx-auto px-6 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <div className="justify-self-start">
           <Link
             href="/"
-            className="font-mono text-xs text-[#666666] hover:text-[#111111] pr-2 border-r border-[#E6E6E4] shrink-0"
+            className="font-mono text-xs text-[#666666] hover:text-[#111111]"
           >
             &larr; Home
           </Link>
+        </div>
+
+        <div className="flex items-center justify-center gap-3 sm:gap-4 overflow-x-auto">
           {ONBOARDING_STEPS.map((step, idx) => (
-            <div key={step.id} className="flex items-center gap-4 shrink-0">
+            <div key={step.id} className="flex items-center gap-3 sm:gap-4 shrink-0">
               <span
                 className={`font-mono text-xs tracking-wider ${
                   step.id === currentStep
@@ -56,14 +59,16 @@ export function StepHeader({
           ))}
         </div>
 
-        {showSignOut && (
-          <button
-            onClick={handleSignOut}
-            className="font-mono text-xs text-[#666666] hover:text-[#111111] underline underline-offset-4 cursor-pointer"
-          >
-            Sign out
-          </button>
-        )}
+        <div className="justify-self-end">
+          {showSignOut && (
+            <button
+              onClick={handleSignOut}
+              className="font-mono text-xs text-[#666666] hover:text-[#111111] underline underline-offset-4 cursor-pointer"
+            >
+              Sign out
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );
