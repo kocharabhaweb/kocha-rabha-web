@@ -124,7 +124,7 @@ export default function ProfilePage() {
     <div className="min-h-screen flex flex-col">
       <StepHeader currentStep={3} showSignOut />
 
-      <main className="max-w-3xl w-full mx-auto px-6 py-12">
+      <main className="max-w-5xl w-full mx-auto px-6 lg:px-12 py-12">
         <h1 className="font-serif text-3xl font-normal tracking-tight mb-2">
           Personal Information
         </h1>

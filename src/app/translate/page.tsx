@@ -3,7 +3,14 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, RotateCcw } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  RotateCcw,
+  Search,
+  User,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 interface Sentence {
@@ -68,6 +75,7 @@ export default function TranslatePage() {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [cursor, setCursor] = useState(0);
   const [reviewMode, setReviewMode] = useState(false);
+  const [panelFilter, setPanelFilter] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -296,10 +304,21 @@ export default function TranslatePage() {
     (s) => (drafts[s.id] || "").trim().length > 0
   ).length;
 
+  const filteredSubmitted = submitted.filter((item) => {
+    const q = panelFilter.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(item.sentence_id).includes(q) ||
+      item.sentence_text.toLowerCase().includes(q) ||
+      item.translated_text.toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
-      <header className="border-b border-[#E6E6E4] bg-white">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div className="min-h-screen w-full flex flex-col bg-white text-[#111111]">
+      {/* Full-Width Top Navigation Bar */}
+      <header className="w-full border-b border-[#E6E6E4] bg-white">
+        <div className="w-full px-6 lg:px-10 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Link
               href="/"
@@ -314,13 +333,21 @@ export default function TranslatePage() {
           </div>
 
           <div className="flex items-center gap-4">
+            <Link
+              href="/account"
+              className="inline-flex items-center gap-1.5 font-mono text-xs text-[#444444] hover:text-[#111111]"
+            >
+              <User size={13} />
+              <span>Profile &amp; History</span>
+            </Link>
             {contributorId && (
-              <span
-                title="Contributor Profile ID"
-                className="font-mono text-xs px-2.5 py-1 border border-[#E6E6E4] text-[#444444]"
+              <Link
+                href="/account"
+                title="View Contributor Profile"
+                className="font-mono text-xs px-2.5 py-1 border border-[#E6E6E4] hover:border-[#111111] text-[#444444] transition-colors"
               >
                 {contributorId}
-              </span>
+              </Link>
             )}
             <button
               onClick={handleSignOut}
@@ -332,6 +359,7 @@ export default function TranslatePage() {
         </div>
       </header>
 
+      {/* Overall Corpus Progress Hairline */}
       <div className="w-full h-[2px] bg-[#EFEFED]">
         <div
           className="h-full bg-[#111111] transition-all duration-300"
@@ -339,321 +367,394 @@ export default function TranslatePage() {
         />
       </div>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-6 py-12">
-        {statusBanner && (
-          <div className="mb-8 border border-[#111111] bg-[#F7F7F5] px-4 py-3 flex items-center justify-between gap-4 text-xs">
-            <span>{statusBanner}</span>
-            <button
-              type="button"
-              onClick={() => setStatusBanner(null)}
-              className="font-mono uppercase text-[#666666] hover:text-[#111111] cursor-pointer shrink-0"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <p className="font-mono text-xs uppercase tracking-widest text-[#777777] py-16">
-            Selecting 5 random sentences...
-          </p>
-        ) : batch.length === 0 ? (
-          <div className="border border-[#E6E6E4] p-10">
-            <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-3">
-              Corpus Complete
-            </p>
-            <h1 className="font-serif text-3xl font-normal mb-3">
-              Thank you for your contribution.
-            </h1>
-            <p className="text-sm text-[#555555]">
-              All {totalCount} available English sentences have been completed
-              for profile{" "}
-              <span className="font-mono text-[#111111]">{contributorId}</span>.
-            </p>
-          </div>
-        ) : (
+      {/* Full-Screen 2-Panel Split Workspace */}
+      <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-[1fr_440px] xl:grid-cols-[1fr_500px]">
+        {/* LEFT PANEL: Active 5-Sentence Translation Workspace */}
+        <main className="w-full px-6 lg:px-12 py-10 flex flex-col justify-between">
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-[#E6E6E4]">
-              <div className="flex items-center gap-2">
-                {batch.map((item, idx) => {
-                  const hasText = (drafts[item.id] || "").trim().length > 0;
-                  const isActive = !reviewMode && cursor === idx;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setReviewMode(false);
-                        setCursor(idx);
-                      }}
-                      className={`px-3 py-1.5 font-mono text-xs border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        isActive
-                          ? "border-[#111111] bg-[#111111] text-white"
-                          : hasText
-                          ? "border-[#111111] bg-white text-[#111111]"
-                          : "border-[#D4D4D0] bg-white text-[#777777] hover:border-[#111111]"
-                      }`}
-                    >
-                      <span>{String(idx + 1).padStart(2, "0")}</span>
-                      {hasText && (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isActive ? "bg-white" : "bg-[#111111]"
-                          }`}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-
+            {statusBanner && (
+              <div className="mb-8 border border-[#111111] bg-[#F7F7F5] px-4 py-3 flex items-center justify-between gap-4 text-xs">
+                <span>{statusBanner}</span>
                 <button
                   type="button"
-                  onClick={() => setReviewMode(true)}
-                  className={`px-3 py-1.5 font-mono text-xs border transition-colors cursor-pointer ${
-                    reviewMode
-                      ? "border-[#111111] bg-[#111111] text-white"
-                      : "border-[#D4D4D0] bg-white text-[#555555] hover:border-[#111111]"
-                  }`}
+                  onClick={() => setStatusBanner(null)}
+                  className="font-mono uppercase text-[#666666] hover:text-[#111111] cursor-pointer shrink-0"
                 >
-                  REVIEW ({filledInBatchCount}/{batch.length})
+                  Dismiss
                 </button>
               </div>
+            )}
 
-              <span className="font-mono text-xs text-[#666666]">
-                {reviewMode
-                  ? "CONFIRM BATCH"
-                  : `ITEM ${cursor + 1} OF ${batch.length}`}
-              </span>
-            </div>
-
-            {!reviewMode && currentSentence ? (
-              <div>
-                <div className="flex items-center justify-between font-mono text-xs text-[#666666] mb-6">
-                  <span>
-                    SENTENCE ID #{String(currentSentence.id).padStart(3, "0")}
+            {loading ? (
+              <p className="font-mono text-xs uppercase tracking-widest text-[#777777] py-16">
+                Selecting 5 random sentences...
+              </p>
+            ) : batch.length === 0 ? (
+              <div className="border border-[#E6E6E4] p-10">
+                <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-3">
+                  Corpus Complete
+                </p>
+                <h1 className="font-serif text-3xl font-normal mb-3">
+                  Thank you for your contribution.
+                </h1>
+                <p className="text-sm text-[#555555] mb-6">
+                  All {totalCount} available English sentences have been
+                  completed for profile{" "}
+                  <span className="font-mono text-[#111111]">
+                    {contributorId}
                   </span>
-                  <span>
-                    {filledInBatchCount} of {batch.length} filled in this batch
-                  </span>
-                </div>
-
-                <div className="border-l-2 border-[#111111] pl-6 py-1 mb-8">
-                  <p className="font-mono text-[11px] uppercase tracking-widest text-[#777777] mb-2">
-                    English Source
-                  </p>
-                  <p className="font-serif text-2xl sm:text-3xl leading-snug text-[#111111]">
-                    {currentSentence.sentence_text}
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-mono text-xs uppercase tracking-wider text-[#444444]">
-                      Kocha Rabha Translation
-                    </label>
-                    {(drafts[currentSentence.id] || "").length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => updateDraft(currentSentence.id, "")}
-                        className="inline-flex items-center gap-1 font-mono text-[11px] text-[#777777] hover:text-[#111111] cursor-pointer"
-                      >
-                        <RotateCcw size={12} />
-                        Clear (leave empty)
-                      </button>
-                    )}
-                  </div>
-
-                  <textarea
-                    rows={4}
-                    value={drafts[currentSentence.id] || ""}
-                    onChange={(e) =>
-                      updateDraft(currentSentence.id, e.target.value)
-                    }
-                    placeholder="Type your translation here, or leave empty if you cannot translate this sentence..."
-                    className="w-full border border-[#D4D4D0] focus:border-[#111111] outline-none p-4 text-base leading-relaxed resize-none bg-white"
-                  />
-
-                  <p className="text-xs text-[#666666]">
-                    Leave empty if unsure — empty fields are skipped and will
-                    not be saved as translations. Use Previous / Next to edit
-                    any of the {batch.length} sentences before submitting.
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between pt-8 mt-8 border-t border-[#E6E6E4]">
-                  <button
-                    type="button"
-                    disabled={cursor === 0}
-                    onClick={() => setCursor((c) => Math.max(0, c - 1))}
-                    className="inline-flex items-center gap-2 border border-[#D4D4D0] px-5 py-2.5 text-sm text-[#111111] hover:border-[#111111] disabled:opacity-35 disabled:hover:border-[#D4D4D0] transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft size={15} />
-                    <span>Previous</span>
-                  </button>
-
-                  {cursor < batch.length - 1 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCursor((c) => Math.min(batch.length - 1, c + 1))
-                      }
-                      className="inline-flex items-center gap-2 bg-[#111111] text-white px-6 py-2.5 text-sm font-medium hover:bg-[#2A2A2A] transition-colors cursor-pointer"
-                    >
-                      <span>Next</span>
-                      <ArrowRight size={15} />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setReviewMode(true)}
-                      className="inline-flex items-center gap-2 bg-[#111111] text-white px-6 py-2.5 text-sm font-medium hover:bg-[#2A2A2A] transition-colors cursor-pointer"
-                    >
-                      <span>Review &amp; Confirm All {batch.length}</span>
-                      <ArrowRight size={15} />
-                    </button>
-                  )}
-                </div>
+                  .
+                </p>
+                <Link
+                  href="/account"
+                  className="inline-block bg-[#111111] text-white px-5 py-2.5 text-xs font-mono uppercase tracking-wider"
+                >
+                  Review Your Profile &amp; All Translations
+                </Link>
               </div>
             ) : (
               <div>
-                <div className="mb-8">
-                  <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-2">
-                    Final Batch Confirmation
-                  </p>
-                  <h1 className="font-serif text-2xl sm:text-3xl font-normal mb-2">
-                    Review your {batch.length} sentences before submitting
-                  </h1>
-                  <p className="text-sm text-[#555555]">
-                    Only filled translations ({filledInBatchCount} of{" "}
-                    {batch.length}) will be saved to your profile. Empty items
-                    will be ignored.
-                  </p>
+                {/* 5-Sentence Batch Slot Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-[#E6E6E4]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {batch.map((item, idx) => {
+                      const hasText = (drafts[item.id] || "").trim().length > 0;
+                      const isActive = !reviewMode && cursor === idx;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setReviewMode(false);
+                            setCursor(idx);
+                          }}
+                          className={`px-3.5 py-1.5 font-mono text-xs border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                            isActive
+                              ? "border-[#111111] bg-[#111111] text-white"
+                              : hasText
+                              ? "border-[#111111] bg-white text-[#111111]"
+                              : "border-[#D4D4D0] bg-white text-[#777777] hover:border-[#111111]"
+                          }`}
+                        >
+                          <span>{String(idx + 1).padStart(2, "0")}</span>
+                          {hasText && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isActive ? "bg-white" : "bg-[#111111]"
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => setReviewMode(true)}
+                      className={`px-3.5 py-1.5 font-mono text-xs border transition-colors cursor-pointer ${
+                        reviewMode
+                          ? "border-[#111111] bg-[#111111] text-white"
+                          : "border-[#D4D4D0] bg-white text-[#555555] hover:border-[#111111]"
+                      }`}
+                    >
+                      REVIEW ({filledInBatchCount}/{batch.length})
+                    </button>
+                  </div>
+
+                  <span className="font-mono text-xs text-[#666666]">
+                    {reviewMode
+                      ? "CONFIRM BATCH"
+                      : `ITEM ${cursor + 1} OF ${batch.length}`}
+                  </span>
                 </div>
 
-                <div className="divide-y divide-[#E6E6E4] border-y border-[#E6E6E4] mb-8">
-                  {batch.map((item, idx) => {
-                    const value = (drafts[item.id] || "").trim();
-                    return (
-                      <div key={item.id} className="py-5">
-                        <div className="flex items-center justify-between gap-4 mb-2">
-                          <div className="flex items-center gap-3 font-mono text-xs">
-                            <span className="text-[#111111] font-medium">
-                              {String(idx + 1).padStart(2, "0")}
-                            </span>
-                            <span className="text-[#777777]">
-                              SENTENCE ID #{String(item.id).padStart(3, "0")}
-                            </span>
-                            {value ? (
-                              <span className="px-2 py-0.5 bg-[#111111] text-white text-[10px]">
-                                WILL SAVE
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 border border-[#D4D4D0] text-[#777777] text-[10px]">
-                                EMPTY &mdash; IGNORED
-                              </span>
-                            )}
-                          </div>
+                {!reviewMode && currentSentence ? (
+                  <div>
+                    <div className="flex items-center justify-between font-mono text-xs text-[#666666] mb-6">
+                      <span>
+                        SENTENCE ID #{String(currentSentence.id).padStart(3, "0")}
+                      </span>
+                      <span>
+                        {filledInBatchCount} of {batch.length} filled in this
+                        batch
+                      </span>
+                    </div>
 
+                    <div className="border-l-2 border-[#111111] pl-6 py-1 mb-8">
+                      <p className="font-mono text-[11px] uppercase tracking-widest text-[#777777] mb-2">
+                        English Source
+                      </p>
+                      <p className="font-serif text-2xl sm:text-3xl lg:text-4xl leading-snug text-[#111111]">
+                        {currentSentence.sentence_text}
+                      </p>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="block font-mono text-xs uppercase tracking-wider text-[#444444]">
+                          Kocha Rabha Translation
+                        </label>
+                        {(drafts[currentSentence.id] || "").length > 0 && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setCursor(idx);
-                              setReviewMode(false);
-                            }}
-                            className="font-mono text-xs underline underline-offset-4 text-[#555555] hover:text-[#111111] cursor-pointer"
+                            onClick={() => updateDraft(currentSentence.id, "")}
+                            className="inline-flex items-center gap-1 font-mono text-[11px] text-[#777777] hover:text-[#111111] cursor-pointer"
                           >
-                            Edit
+                            <RotateCcw size={12} />
+                            Clear (leave empty)
                           </button>
-                        </div>
-
-                        <p className="font-serif text-base text-[#444444] mb-2">
-                          {item.sentence_text}
-                        </p>
-
-                        {value ? (
-                          <p className="text-base font-medium text-[#111111] bg-[#FAFAF9] border-l-2 border-[#111111] px-3.5 py-2">
-                            {value}
-                          </p>
-                        ) : (
-                          <p className="text-xs font-mono text-[#888888] italic">
-                            Left empty (will not be recorded as a translation)
-                          </p>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
 
-                {error && (
-                  <p className="text-xs text-[#B91C1C] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 mb-6">
-                    {error}
-                  </p>
+                      <textarea
+                        rows={5}
+                        value={drafts[currentSentence.id] || ""}
+                        onChange={(e) =>
+                          updateDraft(currentSentence.id, e.target.value)
+                        }
+                        placeholder="Type your translation here, or leave empty if you cannot translate this sentence..."
+                        className="w-full border border-[#D4D4D0] focus:border-[#111111] outline-none p-4 text-base leading-relaxed resize-none bg-white"
+                      />
+
+                      <p className="text-xs text-[#666666]">
+                        Leave empty if unsure &mdash; empty fields are skipped
+                        and will not be saved as translations. Use Previous /
+                        Next to edit any of the {batch.length} sentences before
+                        submitting.
+                      </p>
+                    </div>
+
+                    {/* Previous & Next Buttons */}
+                    <div className="flex items-center justify-between pt-8 mt-8 border-t border-[#E6E6E4]">
+                      <button
+                        type="button"
+                        disabled={cursor === 0}
+                        onClick={() => setCursor((c) => Math.max(0, c - 1))}
+                        className="inline-flex items-center gap-2 border border-[#D4D4D0] px-5 py-2.5 text-sm text-[#111111] hover:border-[#111111] disabled:opacity-35 disabled:hover:border-[#D4D4D0] transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft size={15} />
+                        <span>Previous</span>
+                      </button>
+
+                      {cursor < batch.length - 1 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCursor((c) => Math.min(batch.length - 1, c + 1))
+                          }
+                          className="inline-flex items-center gap-2 bg-[#111111] text-white px-6 py-2.5 text-sm font-medium hover:bg-[#2A2A2A] transition-colors cursor-pointer"
+                        >
+                          <span>Next</span>
+                          <ArrowRight size={15} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setReviewMode(true)}
+                          className="inline-flex items-center gap-2 bg-[#111111] text-white px-6 py-2.5 text-sm font-medium hover:bg-[#2A2A2A] transition-colors cursor-pointer"
+                        >
+                          <span>Review &amp; Confirm All {batch.length}</span>
+                          <ArrowRight size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  /* Batch Review & Confirmation Screen */
+                  <div>
+                    <div className="mb-8">
+                      <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-2">
+                        Final Batch Confirmation
+                      </p>
+                      <h1 className="font-serif text-2xl sm:text-3xl font-normal mb-2">
+                        Review your {batch.length} sentences before submitting
+                      </h1>
+                      <p className="text-sm text-[#555555]">
+                        Only filled translations ({filledInBatchCount} of{" "}
+                        {batch.length}) will be saved to your profile. Empty
+                        items will be ignored.
+                      </p>
+                    </div>
+
+                    <div className="divide-y divide-[#E6E6E4] border-y border-[#E6E6E4] mb-8">
+                      {batch.map((item, idx) => {
+                        const value = (drafts[item.id] || "").trim();
+                        return (
+                          <div key={item.id} className="py-5">
+                            <div className="flex items-center justify-between gap-4 mb-2">
+                              <div className="flex items-center gap-3 font-mono text-xs">
+                                <span className="text-[#111111] font-medium">
+                                  {String(idx + 1).padStart(2, "0")}
+                                </span>
+                                <span className="text-[#777777]">
+                                  SENTENCE ID #{String(item.id).padStart(3, "0")}
+                                </span>
+                                {value ? (
+                                  <span className="px-2 py-0.5 bg-[#111111] text-white text-[10px]">
+                                    WILL SAVE
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 border border-[#D4D4D0] text-[#777777] text-[10px]">
+                                    EMPTY &mdash; IGNORED
+                                  </span>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCursor(idx);
+                                  setReviewMode(false);
+                                }}
+                                className="font-mono text-xs underline underline-offset-4 text-[#555555] hover:text-[#111111] cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                            </div>
+
+                            <p className="font-serif text-base text-[#444444] mb-2">
+                              {item.sentence_text}
+                            </p>
+
+                            {value ? (
+                              <p className="text-base font-medium text-[#111111] bg-[#FAFAF9] border-l-2 border-[#111111] px-3.5 py-2">
+                                {value}
+                              </p>
+                            ) : (
+                              <p className="text-xs font-mono text-[#888888] italic">
+                                Left empty (will not be recorded as a
+                                translation)
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {error && (
+                      <p className="text-xs text-[#B91C1C] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 mb-6">
+                        {error}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCursor(batch.length - 1);
+                          setReviewMode(false);
+                        }}
+                        className="inline-flex items-center gap-2 border border-[#D4D4D0] px-5 py-3 text-sm text-[#111111] hover:border-[#111111] transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft size={15} />
+                        <span>Back to Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={handleConfirmBatchSubmit}
+                        className="inline-flex items-center gap-2 bg-[#111111] text-white px-7 py-3 text-sm font-medium hover:bg-[#2A2A2A] disabled:opacity-50 transition-colors cursor-pointer"
+                      >
+                        <Check size={16} />
+                        <span>
+                          {submitting
+                            ? "Saving to Database..."
+                            : filledInBatchCount > 0
+                            ? `Confirm & Submit (${filledInBatchCount} Translation${
+                                filledInBatchCount === 1 ? "" : "s"
+                              })`
+                            : "Skip Batch & Load 5 New Sentences"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
                 )}
-
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCursor(batch.length - 1);
-                      setReviewMode(false);
-                    }}
-                    className="inline-flex items-center gap-2 border border-[#D4D4D0] px-5 py-3 text-sm text-[#111111] hover:border-[#111111] transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft size={15} />
-                    <span>Back to Edit</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={handleConfirmBatchSubmit}
-                    className="inline-flex items-center gap-2 bg-[#111111] text-white px-7 py-3 text-sm font-medium hover:bg-[#2A2A2A] disabled:opacity-50 transition-colors cursor-pointer"
-                  >
-                    <Check size={16} />
-                    <span>
-                      {submitting
-                        ? "Saving to Database..."
-                        : filledInBatchCount > 0
-                        ? `Confirm & Submit (${filledInBatchCount} Translation${
-                            filledInBatchCount === 1 ? "" : "s"
-                          })`
-                        : "Skip Batch & Load 5 New Sentences"}
-                    </span>
-                  </button>
-                </div>
               </div>
             )}
           </div>
-        )}
+        </main>
 
-        {!loading && submitted.length > 0 && (
-          <section className="mt-16 pt-10 border-t border-[#E6E6E4]">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="font-mono text-xs uppercase tracking-wider text-[#555555]">
-                Saved Translations for {contributorId} ({submitted.length})
-              </h2>
+        {/* RIGHT PANEL: Persistent Side Panel Showing All Translations by This Profile */}
+        <aside className="w-full border-t lg:border-t-0 lg:border-l border-[#E6E6E4] bg-[#FAFAF9] flex flex-col lg:max-h-[calc(100vh-55px)] lg:sticky lg:top-0">
+          <div className="px-6 py-5 border-b border-[#E6E6E4] bg-white">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-wider font-medium text-[#111111]">
+                  Your Translations ({submitted.length})
+                </p>
+                <p className="text-xs text-[#666666] mt-0.5">
+                  Recorded under {contributorId || "your profile"}
+                </p>
+              </div>
+              <Link
+                href="/account"
+                className="font-mono text-[11px] underline underline-offset-4 text-[#555555] hover:text-[#111111]"
+              >
+                Full Profile
+              </Link>
             </div>
-            <div className="divide-y divide-[#E6E6E4] border-y border-[#E6E6E4]">
-              {submitted.map((item) => (
-                <div key={item.sentence_id} className="py-4">
-                  <div className="flex items-center justify-between font-mono text-[11px] text-[#777777] mb-1">
-                    <span>
-                      SENTENCE ID #{String(item.sentence_id).padStart(3, "0")}
-                    </span>
-                    <span>SAVED TO PROFILE</span>
+
+            {submitted.length > 0 && (
+              <div className="relative">
+                <Search
+                  size={13}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#888888]"
+                />
+                <input
+                  type="text"
+                  value={panelFilter}
+                  onChange={(e) => setPanelFilter(e.target.value)}
+                  placeholder="Filter by ID or text..."
+                  className="w-full border border-[#D4D4D0] focus:border-[#111111] outline-none pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF9]"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 py-4">
+            {loading ? (
+              <p className="font-mono text-xs text-[#888888] py-8">
+                Loading history...
+              </p>
+            ) : submitted.length === 0 ? (
+              <div className="py-10 text-center border border-dashed border-[#D4D4D0] px-4 my-4">
+                <p className="font-mono text-xs uppercase tracking-wider text-[#666666] mb-1.5">
+                  No Translations Saved Yet
+                </p>
+                <p className="text-xs text-[#777777] leading-relaxed">
+                  Complete your 5-sentence batch on the left and click Confirm
+                  &amp; Submit. Every saved sentence will appear here
+                  automatically.
+                </p>
+              </div>
+            ) : filteredSubmitted.length === 0 ? (
+              <p className="text-xs text-[#777777] py-6">
+                No saved translations match &ldquo;{panelFilter}&rdquo;.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E6E6E4]">
+                {filteredSubmitted.map((item) => (
+                  <div key={item.sentence_id} className="py-4">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-[#777777] mb-1">
+                      <span>
+                        ID #{String(item.sentence_id).padStart(3, "0")}
+                      </span>
+                      <span>SAVED</span>
+                    </div>
+                    <p className="font-serif text-sm text-[#555555] mb-1.5">
+                      {item.sentence_text}
+                    </p>
+                    <p className="text-sm font-medium text-[#111111] bg-white border border-[#E6E6E4] px-3 py-2">
+                      {item.translated_text}
+                    </p>
                   </div>
-                  <p className="font-serif text-base text-[#444444] mb-1.5">
-                    {item.sentence_text}
-                  </p>
-                  <p className="text-base font-medium text-[#111111]">
-                    {item.translated_text}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-      </main>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

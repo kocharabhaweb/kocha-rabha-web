@@ -18,6 +18,7 @@ export default function LandingPage() {
     "guest" | "needs_onboarding" | "contributor"
   >("guest");
   const [contributorId, setContributorId] = useState<string | null>(null);
+  const [userTranslatedCount, setUserTranslatedCount] = useState<number>(0);
   const [samples, setSamples] = useState<SampleSentence[]>([]);
   const [sentenceTotal, setSentenceTotal] = useState<number | null>(null);
 
@@ -30,13 +31,22 @@ export default function LandingPage() {
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("contributor_id")
+          .select("id, contributor_id")
           .eq("id", user.id)
           .maybeSingle();
 
         if (profile) {
           setAuthState("contributor");
           setContributorId(profile.contributor_id);
+
+          const { count: myCount } = await supabase
+            .from("translations")
+            .select("*", { count: "exact", head: true })
+            .eq("profile_id", profile.id);
+
+          if (typeof myCount === "number") {
+            setUserTranslatedCount(myCount);
+          }
         } else {
           setAuthState("needs_onboarding");
         }
@@ -47,7 +57,7 @@ export default function LandingPage() {
           .from("english_sentences")
           .select("id, sentence_text")
           .order("id", { ascending: true })
-          .limit(5),
+          .limit(6),
         supabase
           .from("english_sentences")
           .select("*", { count: "exact", head: true }),
@@ -65,6 +75,7 @@ export default function LandingPage() {
     sessionStorage.removeItem("kr_consent");
     setAuthState("guest");
     setContributorId(null);
+    setUserTranslatedCount(0);
   }
 
   const primaryHref =
@@ -82,16 +93,32 @@ export default function LandingPage() {
       : "Contribute Translations";
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
-      {/* Clean Top Bar (No 1-2-3-4 stepper) */}
-      <header className="border-b border-[#E6E6E4]">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <Link
-            href="/"
-            className="font-mono text-xs uppercase tracking-widest font-medium text-[#111111]"
-          >
-            Kocha Rabha Corpus
-          </Link>
+    <div className="min-h-screen w-full flex flex-col bg-white text-[#111111]">
+      {/* Full-Width Top Navigation */}
+      <header className="w-full border-b border-[#E6E6E4]">
+        <div className="w-full px-6 lg:px-12 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <Link
+              href="/"
+              className="font-mono text-xs uppercase tracking-widest font-medium text-[#111111]"
+            >
+              Kocha Rabha Corpus
+            </Link>
+            <a
+              href="#explore"
+              className="hidden sm:inline font-mono text-xs text-[#666666] hover:text-[#111111]"
+            >
+              Explore Dataset
+            </a>
+            {authState === "contributor" && (
+              <Link
+                href="/account"
+                className="font-mono text-xs text-[#666666] hover:text-[#111111]"
+              >
+                Profile &amp; Translations ({userTranslatedCount})
+              </Link>
+            )}
+          </div>
 
           <nav className="flex items-center gap-4">
             {authState === "guest" ? (
@@ -112,9 +139,13 @@ export default function LandingPage() {
             ) : (
               <>
                 {contributorId && (
-                  <span className="font-mono text-xs px-2.5 py-1 border border-[#E6E6E4] text-[#444444]">
+                  <Link
+                    href="/account"
+                    title="View Profile & Saved Translations"
+                    className="font-mono text-xs px-2.5 py-1 border border-[#E6E6E4] hover:border-[#111111] text-[#444444] transition-colors"
+                  >
                     {contributorId}
-                  </span>
+                  </Link>
                 )}
                 <Link
                   href={primaryHref}
@@ -134,137 +165,142 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="max-w-4xl mx-auto px-6 pt-16 pb-14 border-b border-[#E6E6E4]">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-4">
-            Linguistics Survey &amp; Parallel Dataset
-          </p>
-          <h1 className="font-serif text-4xl sm:text-5xl font-normal tracking-tight leading-[1.12] max-w-2xl mb-6">
-            Documenting Kocha Rabha through community-verified translation.
-          </h1>
-          <p className="text-base text-[#444444] leading-relaxed max-w-2xl mb-9">
-            An open academic initiative building a structured English&ndash;Kocha
-            Rabha parallel text corpus for linguistic analysis, language
-            preservation, and open-source research across Assam and North
-            Bengal.
-          </p>
+      <main className="flex-1 w-full">
+        {/* Full-Width Hero */}
+        <section className="w-full px-6 lg:px-12 pt-16 pb-14 border-b border-[#E6E6E4]">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_0.6fr] gap-12 items-end">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-4">
+                Linguistics Survey &amp; Parallel Dataset
+              </p>
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-normal tracking-tight leading-[1.1] mb-6">
+                Documenting Kocha Rabha through community-verified translation.
+              </h1>
+              <p className="text-base text-[#444444] leading-relaxed max-w-3xl mb-9">
+                An open academic initiative building a structured English&ndash;Kocha
+                Rabha parallel text corpus for linguistic analysis, language
+                preservation, and open-source research across Assam and North
+                Bengal.
+              </p>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              href={primaryHref}
-              className="inline-flex items-center gap-2.5 bg-[#111111] text-white px-6 py-3.5 text-sm font-medium hover:bg-[#2A2A2A] transition-colors"
-            >
-              <span>{primaryLabel}</span>
-              <ArrowRight size={16} />
-            </Link>
-            <a
-              href="#explore"
-              className="px-6 py-3.5 text-sm border border-[#D4D4D0] text-[#111111] hover:border-[#111111] transition-colors"
-            >
-              Explore Dataset
-            </a>
+              <div className="flex flex-wrap items-center gap-4">
+                <Link
+                  href={primaryHref}
+                  className="inline-flex items-center gap-2.5 bg-[#111111] text-white px-6 py-3.5 text-sm font-medium hover:bg-[#2A2A2A] transition-colors"
+                >
+                  <span>{primaryLabel}</span>
+                  <ArrowRight size={16} />
+                </Link>
+                {authState === "contributor" && (
+                  <Link
+                    href="/account"
+                    className="px-6 py-3.5 text-sm border border-[#111111] text-[#111111] hover:bg-[#F7F7F5] transition-colors"
+                  >
+                    View My Profile &amp; Translations ({userTranslatedCount})
+                  </Link>
+                )}
+                <a
+                  href="#explore"
+                  className="px-6 py-3.5 text-sm border border-[#D4D4D0] text-[#111111] hover:border-[#111111] transition-colors"
+                >
+                  Explore Dataset
+                </a>
+              </div>
+            </div>
+
+            <div className="border border-[#E6E6E4] p-6 bg-[#FAFAF9] space-y-5">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#777777]">
+                  Corpus Prompts
+                </p>
+                <p className="font-serif text-3xl text-[#111111]">
+                  {sentenceTotal !== null ? sentenceTotal : "Active"} Sentences
+                </p>
+              </div>
+              <div className="border-t border-[#E6E6E4] pt-4">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#777777]">
+                  Tracked Varieties
+                </p>
+                <p className="font-serif text-3xl text-[#111111]">
+                  {RELATED_LANGUAGES.length} Languages &amp; Dialects
+                </p>
+              </div>
+              <div className="border-t border-[#E6E6E4] pt-4">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#777777]">
+                  Attribution Standard
+                </p>
+                <p className="text-sm text-[#333333] mt-1">
+                  Opt-in informed consent with anonymous Contributor IDs.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Architectural Summary Grid */}
-        <section className="max-w-4xl mx-auto px-6 py-12 border-b border-[#E6E6E4]">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-            <div>
-              <p className="font-mono text-xs uppercase tracking-wider text-[#777777] mb-1.5">
-                Source Prompts
-              </p>
-              <p className="font-serif text-3xl text-[#111111]">
-                {sentenceTotal !== null ? sentenceTotal : "Active"}
-              </p>
-              <p className="text-xs text-[#555555] mt-1">
-                Curated English sentences ready for translation
-              </p>
-            </div>
-
-            <div>
-              <p className="font-mono text-xs uppercase tracking-wider text-[#777777] mb-1.5">
-                Regional Scope
-              </p>
-              <p className="font-serif text-3xl text-[#111111]">
-                {RELATED_LANGUAGES.length} Varieties
-              </p>
-              <p className="text-xs text-[#555555] mt-1">
-                Rabha, Kocho, Rajbongshi &amp; Kamtapuri dialects tracked
-              </p>
-            </div>
-
-            <div>
-              <p className="font-mono text-xs uppercase tracking-wider text-[#777777] mb-1.5">
-                Data Governance
-              </p>
-              <p className="font-serif text-3xl text-[#111111]">Opt-In ID</p>
-              <p className="text-xs text-[#555555] mt-1">
-                Explicit informed consent with anonymous Contributor IDs
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Explore Sample Corpus & Linguistic Scope */}
+        {/* Full-Width Explore Sample Corpus & Varieties */}
         <section
           id="explore"
-          className="max-w-4xl mx-auto px-6 py-14 border-b border-[#E6E6E4]"
+          className="w-full px-6 lg:px-12 py-14 border-b border-[#E6E6E4]"
         >
-          <div className="mb-10">
-            <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-2">
-              Explore Corpus
-            </p>
-            <h2 className="font-serif text-2xl sm:text-3xl font-normal">
-              Sample English Source Sentences
-            </h2>
-          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-2">
+                Explore Corpus
+              </p>
+              <h2 className="font-serif text-2xl sm:text-3xl font-normal mb-6">
+                Sample English Source Sentences
+              </h2>
 
-          {samples.length > 0 ? (
-            <div className="divide-y divide-[#E6E6E4] border-y border-[#E6E6E4] mb-14">
-              {samples.map((item) => (
-                <div
-                  key={item.id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-6"
-                >
-                  <span className="font-mono text-xs text-[#777777] shrink-0">
-                    #{String(item.id).padStart(3, "0")}
-                  </span>
-                  <p className="font-serif text-lg text-[#111111]">
-                    {item.sentence_text}
-                  </p>
+              {samples.length > 0 ? (
+                <div className="divide-y divide-[#E6E6E4] border-y border-[#E6E6E4]">
+                  {samples.map((item) => (
+                    <div
+                      key={item.id}
+                      className="py-4 flex items-baseline gap-4"
+                    >
+                      <span className="font-mono text-xs text-[#777777] shrink-0">
+                        #{String(item.id).padStart(3, "0")}
+                      </span>
+                      <p className="font-serif text-lg text-[#111111]">
+                        {item.sentence_text}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : (
+                <div className="border border-[#E6E6E4] p-6 text-sm text-[#555555]">
+                  Source sentences are loaded inside the contributor translation
+                  workspace once signed in.
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="border border-[#E6E6E4] p-6 mb-14 text-sm text-[#555555]">
-              Source sentences are loaded directly inside the contributor
-              translation workspace once signed in.
-            </div>
-          )}
 
-          <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-3">
-              Documented Language &amp; Dialect Varieties
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 border-t border-[#E6E6E4] pt-4">
-              {RELATED_LANGUAGES.map((lang, idx) => (
-                <div
-                  key={lang}
-                  className="py-1.5 text-sm text-[#333333] flex items-baseline gap-2.5"
-                >
-                  <span className="font-mono text-xs text-[#888888]">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <span>{lang}</span>
-                </div>
-              ))}
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-2">
+                Linguistic Scope
+              </p>
+              <h2 className="font-serif text-2xl sm:text-3xl font-normal mb-6">
+                Documented Language &amp; Dialect Varieties
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 border-t border-[#E6E6E4] pt-4">
+                {RELATED_LANGUAGES.map((lang, idx) => (
+                  <div
+                    key={lang}
+                    className="py-1.5 text-sm text-[#333333] flex items-baseline gap-2.5"
+                  >
+                    <span className="font-mono text-xs text-[#888888]">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <span>{lang}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
         {/* How Contributing Works */}
-        <section className="max-w-4xl mx-auto px-6 py-14">
+        <section className="w-full px-6 lg:px-12 py-14">
           <p className="font-mono text-xs uppercase tracking-widest text-[#666666] mb-2">
             For Contributors
           </p>
@@ -278,7 +314,7 @@ export default function LandingPage() {
               <h3 className="text-sm font-semibold mb-2">Account Verification</h3>
               <p className="text-sm text-[#555555] leading-relaxed">
                 Sign up with an email address so all contributions remain
-                verifiable and protected against unauthenticated spam.
+                verifiable and linked to an authorized contributor profile.
               </p>
             </div>
 
@@ -294,11 +330,11 @@ export default function LandingPage() {
             <div className="border border-[#E6E6E4] p-6">
               <p className="font-mono text-xs text-[#777777] mb-2">STEP 03</p>
               <h3 className="text-sm font-semibold mb-2">
-                Profile &amp; Translation
+                5-Sentence Batch Translation
               </h3>
               <p className="text-sm text-[#555555] leading-relaxed">
-                Record basic linguistic background metadata once, then enter
-                the workspace to translate English prompts at your own pace.
+                Receive 5 random sentences per batch, move freely with Previous
+                and Next to edit, leave unsure items empty, and confirm to save.
               </p>
             </div>
           </div>
@@ -313,9 +349,9 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-[#E6E6E4] bg-[#FAFAF9]">
-        <div className="max-w-4xl mx-auto px-6 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#555555]">
+      {/* Full-Width Footer */}
+      <footer className="w-full border-t border-[#E6E6E4] bg-[#FAFAF9]">
+        <div className="w-full px-6 lg:px-12 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#555555]">
           <p className="font-mono uppercase tracking-wider text-[#666666]">
             Kocha Rabha Linguistics Survey
           </p>

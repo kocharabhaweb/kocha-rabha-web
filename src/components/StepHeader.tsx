@@ -27,8 +27,8 @@ export function StepHeader({
   }
 
   return (
-    <header className="border-b border-[#E6E6E4] bg-white">
-      <div className="max-w-4xl mx-auto px-6 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+    <header className="w-full border-b border-[#E6E6E4] bg-white">
+      <div className="w-full px-6 lg:px-12 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <div className="justify-self-start">
           <Link
             href="/"
